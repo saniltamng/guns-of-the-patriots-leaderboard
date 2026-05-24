@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8"><title>Stat Comparison - The Degenerates HQ</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  html,body{height:100%;margin:0}
+  body{display:flex;flex-direction:column;font-family:Arial,Helvetica,sans-serif;background:#111;color:#ddd}
+  .topnav{background:#222;padding:.5rem 1rem;display:flex;justify-content:space-between;align-items:center}
+  .topnav a{color:#ccc;text-decoration:none;margin-right:1rem;font-size:1rem}
+  .container{flex:1;display:flex}
+  .sidebar{background:#1b1b1b;width:220px;padding:1rem}
+  .sidebar a{display:block;color:#aaa;margin:.5rem 0;text-decoration:none}
+  .main{flex:1;padding:2rem;background:#181818;overflow:auto;display:flex;flex-direction:column;align-items:center}
+  
+  /* Single Piece Graph Container */
+  .chart-container { 
+    width: 100%; 
+    max-width: 900px; 
+    height: 500px; 
+    background: rgba(0,0,0,0.4); 
+    padding: 25px; 
+    border-radius: 8px;
+    border: 1px solid #333;
+  }
+
+  .hanging-legend { 
+    margin-top: 30px; 
+    display: flex; 
+    gap: 50px; 
+    justify-content: center; 
+  }
+  .hanging-stat { text-align: center; }
+  .hanging-stat span { display: block; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 1px; }
+  .hanging-stat b { font-size: 1.3rem; color: #fff; font-family: 'Courier New', monospace; }
+  
+  /* Color indicator dots for the legend */
+  .dot { height: 10px; width: 10px; border-radius: 50%; display: inline-block; margin-right: 5px; }
+</style>
+</head>
+<body>
+<div class="topnav">
+  <div><a href="dashboard.html">Player</a><a href="stat-comparison.html" style="color:white; font-weight:bold;">Combined Graph</a><a href="leaderboard.html">Leaderboard</a></div>
+</div>
+
+<div class="container">
+  <div class="sidebar"><a href="#">Live Tracking</a><a href="#">Stat Comparison</a></div>
+  <div class="main">
+    <h2 style="color: #8cf; font-size: 0.9rem; text-transform: uppercase; letter-spacing: 4px; margin-bottom: 2rem;">Multi-Stat Progression Analysis</h2>
+    
+    <div class="chart-container">
+      <canvas id="multiLineChart"></canvas>
+    </div>
+
+    <div class="hanging-legend">
+      <div class="hanging-stat"><span style="color:#ff4444"><span class="dot" style="background:#ff4444"></span>Strength</span><b id="h-str">-</b></div>
+      <div class="hanging-stat"><span style="color:#44ff44"><span class="dot" style="background:#44ff44"></span>Defense</span><b id="h-def">-</b></div>
+      <div class="hanging-stat"><span style="color:#4444ff"><span class="dot" style="background:#4444ff"></span>Speed</span><b id="h-spd">-</b></div>
+      <div class="hanging-stat"><span style="color:#ff44ff"><span class="dot" style="background:#ff44ff"></span>Dexterity</span><b id="h-dex">-</b></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const key = localStorage.getItem('tornKey');
+  if(key){
+    fetch(`https://api.torn.com/user/?selections=battlestats&key=${key}`)
+      .then(r => r.json())
+      .then(d => {
+        document.getElementById('h-str').textContent = d.strength.toLocaleString();
+        document.getElementById('h-def').textContent = d.defense.toLocaleString();
+        document.getElementById('h-spd').textContent = d.speed.toLocaleString();
+        document.getElementById('h-dex').textContent = d.dexterity.toLocaleString();
+
+        const ctx = document.getElementById('multiLineChart').getContext('2d');
+        
+        // Simulating 5 points of growth ending at current live stat
+        const generatePoints = (val) => [val*0.85, val*0.9, val*0.94, val*0.98, val];
+
+        new Chart(ctx, {
+          type: 'line',
+          data: {
+            labels: ['Day 1', 'Day 2', 'Day 3', 'Day 4', 'LIVE'],
+            datasets: [
+              { label: 'Strength', data: generatePoints(d.strength), borderColor: '#ff4444', tension: 0.4, pointRadius: 4 },
+              { label: 'Defense', data: generatePoints(d.defense), borderColor: '#44ff44', tension: 0.4, pointRadius: 4 },
+              { label: 'Speed', data: generatePoints(d.speed), borderColor: '#4444ff', tension: 0.4, pointRadius: 4 },
+              { label: 'Dexterity', data: generatePoints(d.dexterity), borderColor: '#ff44ff', tension: 0.4, pointRadius: 4 }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: true, labels: { color: '#888' } } },
+            scales: {
+              y: { grid: { color: '#222' }, ticks: { color: '#666', callback: (v) => v.toLocaleString() } },
+              x: { grid: { display: false }, ticks: { color: '#fff' } }
+            }
+          }
+        });
+      });
+  }
+</script>
+</body>
+</html>

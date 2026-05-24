@@ -1,171 +1,85 @@
 <!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-<title>Guns Of The Patriots Leaderboard</title>
-
+<html><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+<title>Degenerates – Login</title>
 <style>
-
-body{
-    margin:0;
-    padding:30px;
-    background:#0f0f14;
-    color:white;
-    font-family:Arial, sans-serif;
-}
-
-.container{
-    max-width:1200px;
-    margin:auto;
-}
-
-.title{
-    text-align:center;
-    font-size:42px;
-    font-weight:bold;
-    margin-bottom:10px;
-    color:#a855f7;
-}
-
-.subtitle{
-    text-align:center;
-    color:#888;
-    margin-bottom:30px;
-}
-
-table{
-    width:100%;
-    border-collapse:collapse;
-    background:#18181f;
-    overflow:hidden;
-    border-radius:14px;
-}
-
-th{
-    background:#7c3aed;
-    color:white;
-    padding:16px;
-    font-size:15px;
-}
-
-td{
-    padding:14px;
-    text-align:center;
-    border-bottom:1px solid #2a2a35;
-}
-
-tr:hover{
-    background:#20202a;
-}
-
-.top1{
-    background:rgba(255,215,0,0.12);
-}
-
-.top2{
-    background:rgba(192,192,192,0.12);
-}
-
-.top3{
-    background:rgba(205,127,50,0.12);
-}
-
-.rank{
-    font-size:22px;
-    font-weight:bold;
-}
-
-.footer{
-    text-align:center;
-    margin-top:20px;
-    color:#666;
-    font-size:14px;
-}
-
+  html,body{height:100%;margin:0;font-family:Arial,Helvetica,sans-serif}
+  body{display:flex;justify-content:center;align-items:center;background:#8b0000;color:#fff}
+  .box{background:#222;padding:2.5rem 3rem;border-radius:.5rem;width:560px;height:320px;text-align:center;position:relative}
+  .box h2{margin-top:0}
+  .box label{display:block;text-align:left;margin:.5rem 0 .2rem}
+  .box input{width:100%;padding:.5rem;border:none;border-bottom:1px solid #555;background:transparent;color:#fff}
+  .box input:-webkit-autofill{
+    -webkit-box-shadow:0 0 0 1000px #222 inset;
+    -webkit-text-fill-color:#fff;
+  }
+  .box input:-webkit-autofill:focus{
+    -webkit-box-shadow:0 0 0 1000px #222 inset;
+    -webkit-text-fill-color:#fff;
+  }
+  .box input:focus{
+    outline:none;
+    border:none;
+    border-bottom:1px solid #555;
+    background:transparent;
+    box-shadow:none;
+  }
+  .terms{font-size:.85rem;margin:1rem 0}
+  .terms a{color:#8cf;cursor:pointer}
+  button{padding:.5rem 1.5rem;border:1px solid #8cf;background:transparent;color:#8cf;cursor:pointer}
+  #terms{display:none;position:absolute;top:2%;left:2%;right:2%;bottom:2%;background:#222;color:#fff;padding:1rem;border:1px solid #555;z-index:10;font-size:.75rem;overflow:auto}
+  #terms table{width:100%;border-collapse:collapse}
+  #terms th,#terms td{border:1px solid #444;padding:.4rem;text-align:center}
 </style>
 </head>
-
 <body>
-
-<div class="container">
-
-<div class="title">
-Guns Of The Patriots
+<div class="box">
+  <h2>Please login.</h2>
+  <label>Api Key *</label>
+  <input id="key" placeholder="Only limited access needed">
+  <div class="terms"><a onclick="document.getElementById('terms').style.display='block'">API Terms of Service</a></div>
+  <button onclick="login()">LOG IN</button>
+  <div id="terms" style="display:none;">
+    <h3>API Terms of Service</h3>
+    <table>
+      <tbody>
+        <tr>
+          <th>Data Storage</th>
+          <th>Data Sharing</th>
+          <th>Purpose of Use</th>
+          <th>Key Storage &amp; Sharing</th>
+          <th>Key Access Level</th>
+        </tr>
+         <tr>
+            <td>Will the data be stored for any purpose?</td>
+            <td>Who can access the data besides the end user?</td>
+            <td>What is the stored data being used for?</td>
+            <td>Will the API key be stored securely and who can access it?</td>
+            <td>What key access level or specific selections are required?</td>
+          </tr>
+          <tr>
+            <td>Persistent</td>
+            <td>Faction</td>
+            <td>Optimization/Maintenance<br>Show info to faction members</td>
+            <td>Stored remotely securely / Used only for automation</td>
+            <td>Limited Access - Basic Functionality<br>Full Access - Optional Functionality</td>
+        </tr>
+    </tbody></table>
+    <button onclick="document.getElementById('terms').style.display='none'" style="margin-top:.5rem">Close</button>
+  </div>
 </div>
-
-<div class="subtitle">
-Faction Activity Leaderboard
-</div>
-
-<table id="leaderboard">
-
-<thead>
-<tr>
-<th>Rank</th>
-<th>Name</th>
-<th>Score</th>
-<th>RW</th>
-<th>Chain</th>
-<th>Xan</th>
-<th>OD</th>
-<th>Activity</th>
-</tr>
-</thead>
-
-<tbody>
-</tbody>
-
-</table>
-
-<div class="footer">
-Auto-updating from Google Sheets
-</div>
-
-</div>
-
 <script>
-
-const csvUrl =
-"https://docs.google.com/spreadsheets/d/e/2PACX-1vSabOZ0fRqWJ27idJ-RE93wESZRBQJa3IHFKE8irfT5h0KrpxRe7aaZT0RbeT7CPPslUKro6Kf7EY6J/pub?gid=1172746887&single=true&output=csv";
-
-fetch(csvUrl)
-.then(response => response.text())
-.then(csv => {
-
-    const rows = csv.trim().split("\n").slice(1);
-
-    const tbody = document.querySelector("#leaderboard tbody");
-
-    rows.forEach((row, index) => {
-
-        const cols = row.split(",");
-
-        const tr = document.createElement("tr");
-
-        if(index === 0) tr.classList.add("top1");
-        if(index === 1) tr.classList.add("top2");
-        if(index === 2) tr.classList.add("top3");
-
-        tr.innerHTML = `
-            <td class="rank">${cols[0]}</td>
-            <td>${cols[1]}</td>
-            <td>${cols[2]}</td>
-            <td>${cols[3]}</td>
-            <td>${cols[4]}</td>
-            <td>${cols[5]}</td>
-            <td>${cols[6]}</td>
-            <td>${cols[7]}</td>
-        `;
-
-        tbody.appendChild(tr);
-
-    });
-
-});
-
+async function login(){
+  const k=document.getElementById('key').value.trim();
+  if(!k) return alert('Key required');
+  try{
+    const r=await fetch(`https://api.torn.com/user/?selections=profile&key=${k}`);
+    const d=await r.json();
+    if(d.error) throw new Error(d.error.error);
+    localStorage.setItem('tornKey',k);
+    localStorage.setItem('userFull', `${d.name} [${d.player_id}]`);
+    localStorage.setItem('userName',d.name);
+    location.href='dashboard.html';
+  }catch(e){alert('Invalid key: '+e.message);}
+}
 </script>
-
-</body>
-</html>
+</body></html>

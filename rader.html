@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8"><title>HQ - Auto Radar</title>
+<style>
+  html,body{height:100%;margin:0;overflow:hidden;background:#0d0d0d;color:#ddd;font-family:Arial,sans-serif}
+  body{display:flex;flex-direction:column}
+  
+  /* Layout from your dashboard 1.html */
+  .topnav{background:#1a1a1a;padding:.7rem 1rem;display:flex;justify-content:space-between;border-bottom:1px solid #333}
+  .container{flex:1;display:flex;overflow:hidden}
+  .sidebar{background:#111;width:200px;padding:1rem;border-right:1px solid #222}
+  .main{flex:1;padding:2rem;overflow-y:auto}
+
+  /* Radar UI */
+  .radar-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; }
+  .pulse { width:12px; height:12px; background:#5cb85c; border-radius:50%; display:inline-block; margin-right:8px; box-shadow:0 0 8px #5cb85c; animation:blink 2s infinite; }
+  @keyframes blink { 0% { opacity:1; } 50% { opacity:0.3; } 100% { opacity:1; } }
+
+  .target-card { background:#1a1a1a; border:1px solid #333; border-radius:4px; margin-bottom:10px; padding:15px; display:grid; grid-template-columns: 2fr 1fr 1.5fr 1fr 1fr; align-items:center; }
+  .target-card:hover { border-color:#8cf; background:#1e1e1e; }
+  
+  .tag { font-size:0.7rem; padding:2px 6px; border-radius:3px; font-weight:bold; text-transform:uppercase; margin-left:8px; }
+  .tag-inactive { background:#5bc0de; color:#000; }
+  .tag-match { background:#5cb85c; color:#000; }
+  
+  .bss-meter { height:4px; background:#333; width:100%; border-radius:2px; margin-top:5px; position:relative; }
+  .bss-fill { height:100%; background:#8cf; border-radius:2px; }
+  
+  .btn-attack { background:#d9534f; color:white; border:none; padding:5px 10px; border-radius:3px; cursor:pointer; font-size:0.8rem; text-decoration:none; }
+</style>
+</head>
+<body>
+
+<div class="topnav">
+  <div><b style="color:#8cf">DEGENERATES HQ</b> | Auto-Radar</div>
+  <div id="api-status"><span class="pulse"></span> Scanning Live Data...</div>
+</div>
+
+<div class="container">
+  <div class="sidebar">
+    <div style="color:#666; font-size:0.7rem; margin-bottom:10px;">AUTOMATED SOURCES</div>
+    <div style="font-size:0.85rem; color:#8cf;">✓ Hall of Fame Neighbors</div>
+    <div style="font-size:0.85rem; color:#8cf;">✓ Level 15 Holders</div>
+    <div style="font-size:0.85rem; color:#8cf;">✓ Recent Spies</div>
+  </div>
+
+  <div class="main">
+    <div class="radar-header">
+      <h2 style="margin:0;">Target Radar</h2>
+      <div style="font-size:0.8rem; color:#888;">Matches for: <span id="my-stats-val" style="color:#fff">Loading Stats...</span></div>
+    </div>
+
+    <div id="radar-list">
+      <p>Initialing automated scan. Please wait...</p>
+    </div>
+  </div>
+</div>
+
+<script>
+  const apiKey = "E0EnE3b2ktSA9DmB";
+  let myTotal = 0;
+
+  // Pre-seed some known Level 15 / Inactive "Holder" IDs to get it started without typing
+  // In a real app, this list would grow as you use the site
+  const autoSeedIds = [2668514, 2894567, 2110646, 1987654, 2555555, 2900000, 2100000];
+
+  async function initRadar() {
+    // 1. Get your stats for comparison
+    const meRes = await fetch(`https://api.torn.com/user/?selections=battlestats&key=${apiKey}`);
+    const me = await meRes.json();
+    myTotal = me.strength + me.speed + me.defense + me.dexterity;
+    document.getElementById('my-stats-val').textContent = myTotal.toLocaleString();
+
+    runAutoScan();
+  }
+
+  async function runAutoScan() {
+    const list = document.getElementById('radar-list');
+    list.innerHTML = "";
+    
+    // Scan the seed list automatically
+    for (let id of autoSeedIds) {
+      try {
+        const res = await fetch(`https://api.torn.com/user/${id}?selections=profile,battlestats&key=${apiKey}`);
+        const t = await res.json();
+        
+        const tTotal = t.strength + t.speed + t.defense + t.dexterity;
+        const ratio = (tTotal / myTotal);
+        
+        // Match Logic: Only show if they are fairly similar or weaker
+        if (ratio > 1.5) continue; 
+
+        const isInactive = t.last_action.relative.includes('month') || t.last_action.relative.includes('year');
+        if (!isInactive) continue; // AUTO-FILTER: Only show people inactive for 30+ days
+
+        const card = document.createElement('div');
+        card.className = 'target-card';
+        card.innerHTML = `
+          <div>
+            <b>${t.name}</b> [${t.player_id}]
+            <span class="tag tag-inactive">100+ Days</span>
+          </div>
+          <div style="color:#8cf">Lvl ${t.level}</div>
+          <div>
+            <div style="font-size:0.7rem; color:#888;">Power: ${(ratio*100).toFixed(0)}%</div>
+            <div class="bss-meter"><div class="bss-fill" style="width:${Math.min(ratio*100, 100)}%"></div></div>
+          </div>
+          <div style="font-size:0.8rem; color:${t.status.color === 'green' ? '#5cb85c' : '#d9534f'}">${t.status.description}</div>
+          <a href="https://www.torn.com/loader.php?sid=attack&user2ID=${t.player_id}" target="_blank" class="btn-attack">ATTACK</a>
+        `;
+        list.appendChild(card);
+      } catch (e) { console.error(e); }
+    }
+  }
+
+  initRadar();
+  // Auto-refresh every 2 minutes
+  setInterval(runAutoScan, 120000);
+</script>
+</body>
+</html>

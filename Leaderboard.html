@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8"><title>Leaderboard - The Degenerates HQ</title>
+<style>
+  html,body{height:100%;margin:0}
+  body{display:flex;flex-direction:column;font-family:Arial,Helvetica,sans-serif;background:#111;color:#ddd}
+.topnav{background:#222;padding:.5rem 1rem;display:flex;justify-content:space-between;align-items:center}
+.topnav a,.topnav button{color:#ccc;text-decoration:none;margin-right:1rem;background:none;border:none;cursor:pointer;font-size:1rem}
+.topnav a:hover,.topnav button:hover{color:#fff}
+.container{flex:1;display:flex}
+.sidebar{background:#1b1b1b;width:220px;padding:1rem}
+.sidebar a{display:block;color:#aaa;margin:.5rem 0;text-decoration:none}
+.sidebar a:hover{color:#fff}
+.main{flex:1;padding:1.5rem;background:#181818;overflow:auto}
+.leaderboard-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.5rem; }
+.card { background-color: #222; border: 1px solid #333; border-radius: 5px; padding: 1.5rem; text-align: center; }
+.card h2 { color: #8cf; margin-top: 0; font-size: 1.2rem; }
+.card.winner-name { font-size: 1.4rem; font-weight: bold; color: #fff; margin: 10px 0; }
+.card.winner-stat { font-size: 1.1rem; color: #aaa; }
+  #loader, #status-message { text-align: center; font-size: 1.2em; padding: 40px; }
+  body.light{background:#eee;color:#111}
+  body.light.topnav{background:#eaeaea}
+  body.light.sidebar{background:#e0e0e0}
+  body.light.main{background:#f5f5f5}
+  body.light.topnav,body.light.sidebar,body.light.main,body.light.topnav a,body.light.sidebar a,body.light.topnav button{color:#111}
+  body.light.card { background-color: #e9e9e9; border-color: #ccc; }
+  body.light.card h2 { color: #0056b3; }
+  body.light.card.winner-name { color: #000; }
+  body.light.card.winner-stat { color: #aaa; }
+</style>
+</head>
+<body>
+<div class="topnav"><div><a href="dashboard.html">Player</a><a href="#">Spies</a><a href="warring.html">Warring</a><a href="#">Company</a><a href="leaderboard.html">Leaderboard</a><a href="chain.html">Chain</a></div><div><span id="user"></span> | <button title="Toggle light/dark">🌓</button> | <a href="index.html">Logout</a></div></div>
+<div class="container">
+    <div class="sidebar"><a href="#">User Settings</a><a href="#">HQ Functionalities</a><a href="#">Bugs</a></div>
+    <div class="main">
+        <h1>Leaderboard</h1>
+        <div id="loader">Loading faction leaders...</div>
+        <div id="status-message" style="display: none;"></div>
+        <div class="leaderboard-grid" id="leaderboard-container"></div>
+    </div>
+</div>
+<script>
+  document.getElementById('user').textContent = localStorage.getItem('userFull')||'Player';
+  document.querySelector('button[title="Toggle light/dark"]').onclick=()=>document.body.classList.toggle('light');
+  const userApiKey = localStorage.getItem('tornKey');
+  const loader = document.getElementById('loader');
+  const statusMessage = document.getElementById('status-message');
+  if (!userApiKey) {
+    loader.style.display = 'none';
+    statusMessage.innerText = 'Error: API Key not found. Please log in first.';
+    statusMessage.style.display = 'block';
+  } else {
+    fetch(`https://api.torn.com/user/?selections=profile&key=${userApiKey}`).then(res => res.json()).then(data => {
+      if (data.error) throw new Error(data.error.error);
+      const factionID = data.faction? data.faction.faction_id : 0;
+      if (factionID === 0) throw new Error("You are not currently in a faction.");
+      return fetch(`https://api.torn.com/faction/${factionID}?selections=basic,battlestats&key=${userApiKey}`);
+    }).then(res => res.json()).then(data => {
+      if (data.error) throw new Error(data.error.error);
+      displayLeaderboard(Object.values(data.members).filter(m => m.battlestats));
+    }).catch(handleError);
+  }
+  function displayLeaderboard(members) {
+    const leaderboardContainer = document.getElementById('leaderboard-container');
+    loader.style.display = 'none';
+    leaderboardContainer.innerHTML = '';
+    const categories = [ { title: 'Total Stats', key: 'total' }, { title: 'Strength', key: 'strength' }, { title: 'Defense', key: 'defense' }, { title: 'Speed', key: 'speed' }, { title: 'Dexterity', key: 'dexterity' } ];
+    categories.forEach(category => {
+      members.sort((a, b) => {
+        const statA = category.key === 'total'? (a.battlestats.strength + a.battlestats.defense + a.battlestats.speed + a.battlestats.dexterity) : a.battlestats[category.key];
+        const statB = category.key === 'total'? (b.battlestats.strength + b.battlestats.defense + b.battlestats.speed + b.battlestats.dexterity) : b.battlestats[category.key];
+        return statB - statA;
+      });
+      const winner = members[0];
+      const winnerStat = category.key === 'total'? (winner.battlestats.strength + winner.battlestats.defense + winner.battlestats.speed + winner.battlestats.dexterity) : winner.battlestats[category.key];
+      leaderboardContainer.innerHTML += `<div class="card"><h2>${category.title}</h2><p class="winner-name">${winner.name}</p><p class="winner-stat">${winnerStat.toLocaleString()}</p></div>`;
+    });
+  }
+  function handleError(error) {
+    loader.style.display = 'none';
+    statusMessage.innerText = `Error: ${error.message}`;
+    statusMessage.style.display = 'block';
+  }
+</script>
+</body>
+</html>

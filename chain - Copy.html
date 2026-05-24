@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Chain Command - The Degenerates HQ</title>
+    <style>
+        /* Base Layout matching your dashboard.html */
+        html,body{height:100%;margin:0;overflow:hidden;}
+        body{display:flex;flex-direction:column;font-family:Arial,Helvetica,sans-serif;background:#111;color:#ddd}
+        
+        .topnav{background:#222;padding:.5rem 1rem;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #333;}
+        .topnav a,.topnav button{color:#ccc;text-decoration:none;margin-right:1rem;background:none;border:none;cursor:pointer;font-size:1rem}
+        .topnav a:hover,.topnav button:hover{color:#fff}
+        
+        .container{flex:1;display:flex;overflow:hidden;}
+        .sidebar{background:#1b1b1b;width:220px;padding:1rem;border-right:1px solid #222;}
+        .sidebar a{display:block;color:#aaa;margin:.5rem 0;text-decoration:none;padding:5px 0;}
+        .sidebar a:hover{color:#fff}
+        
+        .main{flex:1;padding:1.5rem;background:#181818;overflow-y:auto}
+
+        /* Chaining Interface Styles */
+        .filter-bar { 
+            background: #222; 
+            padding: 20px; 
+            border-radius: 4px; 
+            display: flex; 
+            align-items: center; 
+            gap: 20px;
+            border: 1px solid #333;
+            margin-bottom: 20px;
+        }
+        .filter-bar input { background: #111; border: 1px solid #444; color: white; padding: 8px; border-radius: 4px; width: 80px; }
+        .filter-bar button { background: #5cb85c; color: white; border: none; padding: 10px 25px; cursor: pointer; font-weight: bold; border-radius: 4px; text-transform: uppercase; }
+        .filter-bar button:hover { background: #4cae4c; }
+
+        /* Hanging Table Style */
+        table { width: 100%; border-collapse: collapse; background: transparent; }
+        th { text-align: left; color: #8cf; text-transform: uppercase; font-size: 0.75rem; letter-spacing: 1px; padding: 12px; border-bottom: 1px solid #333; }
+        td { padding: 15px; border-bottom: 1px solid rgba(255,255,255,0.02); font-size: 0.9rem; }
+        tr:hover { background: rgba(255,255,255,0.02); }
+        
+        .status-ready { color: #5cb85c; font-weight: bold; }
+        .status-hosp { color: #d9534f; }
+        .stats-val { color: #f0ad4e; font-family: 'Courier New', monospace; font-weight: bold; }
+        .attack-link { color: #5bc0de; text-decoration: none; border: 1px solid #5bc0de; padding: 4px 8px; border-radius: 3px; font-size: 0.8rem; }
+        .attack-link:hover { background: #5bc0de; color: #111; }
+    </style>
+</head>
+<body>
+
+<div class="topnav">
+  <div>
+    <a href="dashboard.html">Player</a>
+    <a href="#">Spies</a>
+    <a href="warring.html">Warring</a>
+    <a href="#">Company</a>
+    <a href="leaderboard.html">Leaderboard</a>
+    <a href="chain.html" style="color:#fff; border-bottom: 2px solid #5cb85c;">Chain</a>
+  </div>
+  <div><span id="user-nav"></span> | <button>🌓</button> | <a href="index.html">Logout</a></div>
+</div>
+
+<div class="container">
+    <div class="sidebar">
+      <a href="#">Target History</a>
+      <a href="#">Chain Watcher</a>
+      <a href="#">Settings</a>
+    </div>
+
+    <div class="main">
+        <h1 style="margin-top:0; font-size:1.5rem; color:#8cf;">Chain Command Center</h1>
+        
+        <div class="filter-bar">
+            <div>MAX LEVEL: <input type="number" id="maxLevel" value="50"></div>
+            <button onclick="findTargets()">Find & Verify 15 Targets</button>
+        </div>
+
+        <table id="chainTable">
+            <thead>
+                <tr>
+                    <th>Target Profile</th>
+                    <th>Level</th>
+                    <th>FF Score</th>
+                    <th>Est. Stats</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody id="targetList">
+                <tr><td colspan="6" style="text-align:center; color:#666; padding:40px;">Set filters and click Search to find verified ghosts.</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    // Navigation bar name display
+    document.getElementById('user-nav').textContent = localStorage.getItem('userFull') || 'Player';
+    
+    // Retrieve the key they logged in with
+    const userApiKey = localStorage.getItem('tornKey') || 'E0EnE3b2ktSA9DmB';
+
+    async function findTargets() {
+        const list = document.getElementById('targetList');
+        list.innerHTML = '<tr><td colspan="6" style="text-align:center;">Filtering master database...</td></tr>';
+
+        try {
+            // 1. Fetch your ghost database (master_database.json)
+            const res = await fetch('master_database.json');
+            const ghosts = await res.json();
+
+            // 2. Filter and shuffle
+            const maxLvl = document.getElementById('maxLevel').value;
+            let filtered = ghosts.filter(g => g.level <= maxLvl);
+            let selection = filtered.sort(() => 0.5 - Math.random()).slice(0, 15);
+
+            list.innerHTML = '<tr><td colspan="6" style="text-align:center;">Verifying live life/hospital status...</td></tr>';
+
+            let rows = '';
+
+            // 3. Loop and verify with the LOGGED-IN user's key
+            for (let target of selection) {
+                try {
+                    const tRes = await fetch(`https://api.torn.com/user/${target.id}?selections=profile&key=${userApiKey}`);
+                    const tData = await tRes.json();
+
+                    const isAvailable = tData.status.state === 'Okay' || tData.status.state === 'Normal';
+                    const statusText = isAvailable ? 'READY' : (tData.status.state === 'Hospital' ? 'HOSPITAL' : tData.status.state);
+                    const detail = isAvailable ? `${tData.life.current} HP` : `Until ${tData.status.until}`;
+
+                    rows += `
+                        <tr>
+                            <td><strong>${target.name} [${target.id}]</strong></td>
+                            <td>${target.level}</td>
+                            <td style="color:#f0ad4e">${target.ff_score || '1.00'}</td>
+                            <td class="stats-val">${target.est_stats}</td>
+                            <td class="${isAvailable ? 'status-ready' : 'status-hosp'}">
+                                ${statusText}<br><small style="color:#777; font-weight:normal;">${detail}</small>
+                            </td>
+                            <td>
+                                <a href="https://www.torn.com/loader.php?sid=attack&user2ID=${target.id}" target="_blank" class="attack-link">ATTACK</a>
+                            </td>
+                        </tr>`;
+                } catch (e) { console.error("Verify error:", target.id); }
+            }
+            list.innerHTML = rows;
+
+        } catch (err) {
+            list.innerHTML = '<tr><td colspan="6" style="color:#d9534f; text-align:center;">Error: Ensure master_database.json is in your project folder.</td></tr>';
+        }
+    }
+</script>
+</body>
+</html>

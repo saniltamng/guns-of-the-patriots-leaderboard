@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html>
+<head><title>Chain Command</title><style>body{background:#111;color:#ddd;font-family:sans-serif;padding:20px;}table{width:100%;border-collapse:collapse;}td,th{padding:12px;border-bottom:1px solid #222;text-align:left;}th{color:#8cf;}.ready{color:#5cb85c;}.hosp{color:#d9534f;}.btn{color:#5bc0de;text-decoration:none;border:1px solid #5bc0de;padding:5px;}</style></head>
+<body>
+    <h1>Chain Command</h1>
+    <input type="number" id="maxLvl" value="50"> <button onclick="find()">Find 15</button>
+    <table><thead><tr><th>Target</th><th>Lvl</th><th>FF</th><th>Stats</th><th>Status</th><th>Action</th></tr></thead><tbody id="list"></tbody></table>
+    <script>
+        async function find() {
+            const res = await fetch('master_database.csv');
+            const data = (await res.text()).split('\n').slice(1).filter(r => r.length > 5);
+            const ghosts = data.map(r => { const v = r.split(','); return {id:v[0],name:v[1],lvl:parseInt(v[2]),ff:v[3],stats:v[4]}; });
+            const selection = ghosts.filter(g => g.lvl <= document.getElementById('maxLvl').value).sort(() => 0.5 - Math.random()).slice(0, 15);
+            let html = '';
+            for (let t of selection) {
+                const live = await fetch(`https://api.torn.com/user/${t.id}?selections=profile&key=${localStorage.getItem('tornKey')}`).then(r => r.json());
+                const isReady = live.status.state === 'Okay' || live.status.state === 'Normal';
+                html += `<tr><td>${t.name}</td><td>${t.lvl}</td><td>${t.ff}</td><td>${t.stats}</td><td class="${isReady?'ready':'hosp'}">${isReady?'READY':'HOSP'}</td><td><a href="https://www.torn.com/loader.php?sid=attack&user2ID=${t.id}" target="_blank" class="btn">ATTACK</a></td></tr>`;
+            }
+            document.getElementById('list').innerHTML = html;
+        }
+    </script>
+</body>
+</html>
